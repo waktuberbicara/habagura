@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HABA GURA — Jendela Informasi Elegan & Terpercaya</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- Top Bar -->
+    <div class="top-bar">
+        <div class="container top-bar-content">
+            <span id="current-date" class="date-label">Rabu, 9 Desember 2026</span>
+            <div class="breaking-news">
+                <span class="badge">SOROTAN</span>
+                <marquee behavior="scroll" direction="left">
+                    Selamat datang di HABA GURA — Menyajikan liputan mendalam, jernih, dan terpercaya dari daerah hingga nasional.
+                </marquee>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header & Navigasi -->
+    <header class="main-header">
+        <div class="container header-content">
+            <div class="logo">
+                <h1>HABA <span>GURA</span></h1>
+                <p>JENDELA INFORMASI &bull; AKURAT &bull; BERIMBANG</p>
+            </div>
+
+            <div class="header-actions">
+                <div class="search-box">
+                    <input type="text" id="search-input" placeholder="Cari topik atau berita..." onkeydown="if(event.key==='Enter') searchNews()">
+                    <button type="button" onclick="searchNews()">Cari</button>
+                </div>
+
+                <!-- Area Status Login -->
+                <div id="auth-controls" class="auth-controls"></div>
+            </div>
+        </div>
+
+        <nav class="navbar">
+            <div class="container">
+                <ul class="nav-links" id="category-menu">
+                    <li><button type="button" class="active" onclick="switchView('Semua', this)">Semua Rubrik</button></li>
+                    <li><button type="button" onclick="switchView('Daerah', this)">Daerah</button></li>
+                    <li><button type="button" onclick="switchView('Nasional', this)">Nasional</button></li>
+                    <li><button type="button" onclick="switchView('Ekonomi', this)">Ekonomi</button></li>
+                    <li><button type="button" onclick="switchView('Olahraga', this)">Olahraga</button></li>
+                    <li><button type="button" onclick="switchView('Teknologi', this)">Teknologi</button></li>
+                    <li><button type="button" class="nav-pill-special" onclick="switchView('Pengumuman', this)">Pengumuman</button></li>
+                </ul>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="container main-layout">
+
+        <!-- Kolom Berita Utama & Grid -->
+        <section class="news-section" id="news-view">
+            <article class="headline-card" id="headline-container"></article>
+
+            <div class="section-header">
+                <h2 class="section-title" id="news-section-heading">Berita Terbaru</h2>
+                <span class="section-line"></span>
+            </div>
+            <div class="news-grid" id="news-grid"></div>
+        </section>
+
+        <!-- Kolom Khusus Menu Pengumuman -->
+        <section class="announcements-view hidden" id="announcements-view">
+            <div class="announcement-hero">
+                <span class="gold-badge">PAPAN RESMI HABA GURA</span>
+                <h2>Pengumuman &amp; Maklumat Terkini</h2>
+                <p>Informasi resmi redaksi, jadwal agenda penting, serta pemberitahuan publik yang telah diverifikasi.</p>
+            </div>
+
+            <div class="announcement-filter-bar">
+                <button type="button" class="ann-filter-btn active" onclick="filterAnnouncements('Semua', this)">Semua</button>
+                <button type="button" class="ann-filter-btn" onclick="filterAnnouncements('Penting', this)">Penting</button>
+                <button type="button" class="ann-filter-btn" onclick="filterAnnouncements('Agenda', this)">Agenda</button>
+                <button type="button" class="ann-filter-btn" onclick="filterAnnouncements('Informasi', this)">Informasi</button>
+            </div>
+
+            <div class="announcements-grid" id="announcements-list"></div>
+        </section>
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-box">
+                <h3 class="sidebar-title">Terpopuler</h3>
+                <ol class="popular-list" id="popular-list"></ol>
+            </div>
+
+            <div class="sidebar-box announcement-sidebar-box">
+                <div class="sidebar-title-row">
+                    <h3 class="sidebar-title">Pengumuman Terbaru</h3>
+                    <button type="button" class="link-btn" onclick="openAnnouncementsTabFromSidebar()">Lihat Semua</button>
+                </div>
+                <div class="sidebar-ann-list" id="sidebar-announcements"></div>
+            </div>
+
+            <div class="sidebar-box editorial-note">
+                <h3 class="sidebar-title">Meja Redaksi</h3>
+                <p>Liputan eksklusif, analisis kebijakan, dan kabar terkini yang dikurasi secara profesional setiap hari.</p>
+                <div id="sidebar-auth-hint" class="sidebar-auth-hint"></div>
+            </div>
+        </aside>
+
+        <!-- Panel Studio Redaksi (Muncul Setelah Login) -->
+        <section class="admin-panel hidden" id="admin-panel">
+            <div class="admin-panel-header">
+                <div>
+                    <span class="admin-badge" id="role-badge">STUDIO REDAKSI</span>
+                    <h2 class="section-title">Publikasikan Berita Baru</h2>
+                    <p class="form-subtitle">Masuk sebagai <strong id="logged-user-name">Redaksi</strong> (<span id="logged-user-email"></span>).</p>
+                </div>
+                <button type="button" id="btn-reset-news" class="btn-reset-data hidden" onclick="resetDefaultNews()">Reset Data Bawaan</button>
+            </div>
+
+            <!-- Box Persetujuan Akun (Khusus Admin) -->
+            <div id="approval-section" class="approval-section hidden">
+                <h3>Permintaan Persetujuan Akun Redaksi</h3>
+                <p class="approval-desc">Setujui atau tolak pendaftaran email baru sebelum pengguna dapat masuk ke Studio Redaksi.</p>
+                <div id="approval-list" class="approval-list"></div>
+            </div>
+
+            <div id="form-feedback" class="feedback-msg" aria-live="polite"></div>
+
+            <!-- Form Tambah Berita -->
+            <form id="add-news-form" class="news-form">
+                <div class="form-group">
+                    <label for="news-title">Judul Berita <span class="req">*</span></label>
+                    <input type="text" id="news-title" placeholder="Tulis judul berita yang kuat dan informatif..." required>
+                </div>
+
+                <div class="form-row two-col">
+                    <div class="form-group">
+                        <label for="news-category">Rubrik / Kategori <span class="req">*</span></label>
+                        <select id="news-category" required>
+                            <option value="">-- Pilih Rubrik --</option>
+                            <option value="Daerah">Daerah</option>
+                            <option value="Nasional">Nasional</option>
+                            <option value="Ekonomi">Ekonomi</option>
+                            <option value="Olahraga">Olahraga</option>
+                            <option value="Teknologi">Teknologi</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="news-author">Nama Jurnalis / Penulis</label>
+                        <input type="text" id="news-author" placeholder="Default: nama akun yang masuk">
+                    </div>
+                </div>
+
+                <div class="form-row two-col">
+                    <div class="form-group">
+                        <label for="news-image-url">URL Foto Utama (Opsional)</label>
+                        <input type="url" id="news-image-url" placeholder="https://contoh.com/foto.jpg">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="news-image-file">Atau Unggah Foto dari Perangkat</label>
+                        <input type="file" id="news-image-file" accept="image/*">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="news-content">Naskah Berita <span class="req">*</span></label>
+                    <textarea id="news-content" rows="6" placeholder="Tulis isi berita lengkap. Tekan Enter dua kali untuk membuat paragraf baru." required></textarea>
+                </div>
+
+                <div class="form-options">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="news-popular">
+                        <span>Tampilkan di Daftar Terpopuler</span>
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="news-headline">
+                        <span>Tetapkan sebagai Berita Utama (Headline)</span>
+                    </label>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn-submit">Terbitkan Artikel</button>
+                    <button type="reset" class="btn-clear" onclick="clearFeedback()">Bersihkan</button>
+                </div>
+            </form>
+
+            <!-- Form Tambah Pengumuman Baru -->
+            <div class="announcement-composer">
+                <div class="composer-divider"></div>
+                <h3>Terbitkan Pengumuman Baru</h3>
+                <p class="form-subtitle">Pengumuman akan tampil di menu <strong>Pengumuman</strong> dan ringkasan sidebar.</p>
+
+                <div id="ann-feedback" class="feedback-msg" aria-live="polite"></div>
+
+                <form id="add-announcement-form" class="news-form">
+                    <div class="form-group">
+                        <label for="ann-title">Judul Pengumuman <span class="req">*</span></label>
+                        <input type="text" id="ann-title" placeholder="Contoh: Jadwal Pemeliharaan Sistem Portal & Penerimaan Kontributor" required>
+                    </div>
+
+                    <div class="form-row two-col">
+                        <div class="form-group">
+                            <label for="ann-type">Jenis / Prioritas <span class="req">*</span></label>
+                            <select id="ann-type" required>
+                                <option value="Penting">Penting</option>
+                                <option value="Agenda">Agenda</option>
+                                <option value="Informasi">Informasi</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="ann-period">Masa Berlaku / Waktu Pelaksanaan</label>
+                            <input type="text" id="ann-period" placeholder="Contoh: Berlaku 9 – 20 Desember 2026">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="ann-summary">Ringkasan Singkat <span class="req">*</span></label>
+                        <input type="text" id="ann-summary" placeholder="Ringkasan 1–2 kalimat untuk kartu pengumuman" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="ann-body">Isi Pengumuman Lengkap <span class="req">*</span></label>
+                        <textarea id="ann-body" rows="4" placeholder="Tuliskan rincian pengumuman, ketentuan, atau narahubung resmi..." required></textarea>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn-gold-submit">Publikasikan Pengumuman</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modal Edit Berita -->
+    <div id="edit-modal" class="modal">
+        <div class="modal-content edit-modal-box">
+            <span class="close-btn" onclick="closeEditModal()">&times;</span>
+            <div class="login-header">
+                <span class="admin-badge">SUNTING NASKAH</span>
+                <h2>Edit Berita <span>HABA GURA</span></h2>
+                <p>Perbarui judul, rubrik, foto, atau isi berita lalu simpan perubahan.</p>
+            </div>
+
+            <div id="edit-feedback" class="feedback-msg" aria-live="polite"></div>
+
+            <form id="edit-news-form" class="news-form">
+                <input type="hidden" id="edit-id">
+
+                <div class="form-group">
+                    <label for="edit-title">Judul Berita <span class="req">*</span></label>
+                    <input type="text" id="edit-title" required>
+                </div>
+
+                <div class="form-row two-col">
+                    <div class="form-group">
+                        <label for="edit-category">Rubrik / Kategori <span class="req">*</span></label>
+                        <select id="edit-category" required>
+                            <option value="Daerah">Daerah</option>
+                            <option value="Nasional">Nasional</option>
+                            <option value="Ekonomi">Ekonomi</option>
+                            <option value="Olahraga">Olahraga</option>
+                            <option value="Teknologi">Teknologi</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="edit-author">Nama Jurnalis / Penulis <span class="req">*</span></label>
+                        <input type="text" id="edit-author" required>
+                    </div>
+                </div>
+
+                <div class="form-row two-col">
+                    <div class="form-group">
+                        <label for="edit-image-url">URL Foto Berita</label>
+                        <input type="text" id="edit-image-url" placeholder="https://contoh.com/foto.jpg">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="edit-image-file">Ganti Foto dari Perangkat (Opsional)</label>
+                        <input type="file" id="edit-image-file" accept="image/*">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="edit-content">Naskah Berita <span class="req">*</span></label>
+                    <textarea id="edit-content" rows="6" required></textarea>
+                </div>
+
+                <div class="form-options">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="edit-popular">
+                        <span>Tampilkan di Daftar Terpopuler</span>
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="edit-headline">
+                        <span>Tetapkan sebagai Berita Utama (Headline)</span>
+                    </label>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn-submit">Simpan Perubahan</button>
+                    <button type="button" class="btn-clear" onclick="closeEditModal()">Batal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Login & Daftar Akun -->
+    <div id="login-modal" class="modal">
+        <div class="modal-content login-modal-box">
+            <span class="close-btn" onclick="closeLoginModal()">&times;</span>
+            <div class="login-header">
+                <span class="admin-badge">PORTAL REDAKSI</span>
+                <h2>HABA <span>GURA</span></h2>
+                <p>Masuk menggunakan email terdaftar atau ajukan akun baru untuk disetujui admin.</p>
+            </div>
+
+            <div class="auth-tabs">
+                <button type="button" id="tab-login-btn" class="auth-tab active" onclick="switchAuthTab('login')">Masuk Email</button>
+                <button type="button" id="tab-register-btn" class="auth-tab" onclick="switchAuthTab('register')">Daftar Akun</button>
+            </div>
+
+            <div id="auth-message" class="feedback-msg" aria-live="polite"></div>
+
+            <form id="login-form" class="news-form">
+                <div class="form-group">
+                    <label for="login-email">Alamat Email</label>
+                    <input type="email" id="login-email" placeholder="nama@email.com" required>
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Kata Sandi</label>
+                    <input type="password" id="login-password" placeholder="Masukkan kata sandi" required>
+                </div>
+                <div class="login-demo-hint">
+                    Admin: <code>admin@habagura.id</code> &bull; Sandi: <code>habagura123</code>
+                </div>
+                <button type="submit" class="btn-submit full-btn">Masuk</button>
+            </form>
+
+            <form id="register-form" class="news-form hidden">
+                <div class="form-group">
+                    <label for="reg-name">Nama Lengkap <span class="req">*</span></label>
+                    <input type="text" id="reg-name" placeholder="Contoh: Nadia Putri" required>
+                </div>
+                <div class="form-group">
+                    <label for="reg-email">Alamat Email <span class="req">*</span></label>
+                    <input type="email" id="reg-email" placeholder="nadia@email.com" required>
+                </div>
+                <div class="form-group">
+                    <label for="reg-password">Kata Sandi <span class="req">*</span></label>
+                    <input type="password" id="reg-password" minlength="6" placeholder="Minimal 6 karakter" required>
+                </div>
+                <div class="login-demo-hint">
+                    Akun baru berstatus <strong>Menunggu Persetujuan Admin</strong> sebelum dapat login.
+                </div>
+                <button type="submit" class="btn-submit full-btn">Ajukan Pendaftaran</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Baca Berita / Pengumuman -->
+    <div id="news-modal" class="modal">
+        <div class="modal-content article-modal-box">
+            <span class="close-btn" onclick="closeModal()">&times;</span>
+            <span class="modal-category" id="modal-category"></span>
+            <h2 id="modal-title"></h2>
+            <p class="modal-meta" id="modal-meta"></p>
+            <img id="modal-img" src="" alt="Gambar Berita">
+            <div class="modal-body" id="modal-body"></div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="main-footer">
+        <div class="container footer-content">
+            <div>
+                <h3>HABA <span>GURA</span></h3>
+                <p>Media informasi digital dengan standar jurnalistik yang jernih, akurat, dan terpercaya.</p>
+            </div>
+            <div class="footer-links">
+                <p>&copy; 2026 HABA GURA. Seluruh Hak Cipta Dilindungi.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
