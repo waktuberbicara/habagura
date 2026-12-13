@@ -3,22 +3,22 @@ const ANNOUNCEMENTS_KEY = "haba_gura_announcements_v1";
 const USERS_KEY = "haba_gura_users_v1";
 const SESSION_KEY = "haba_gura_session_v2";
 
+// Isi dengan Client ID dari Google Cloud Console bila ingin popup akun Google asli.
+// Jika dibiarkan kosong, tombol Google akan membuka prompt input email/nama Google untuk pengujian lokal.
+const GOOGLE_CLIENT_ID = "";
+
+// Opsional: isi email utama yang otomatis berstatus approved + admin saat mendaftar via Google.
+const AUTO_APPROVE_ADMIN_EMAILS = [];
+
 const defaultUsers = [
     {
         id: 1,
-        name: "Editor Utama Haba Gura",
-        email: "admin@habagura.id",
-        password: "habagura123",
+        name: "Administrator Haba Gura",
+        email: "redaksi@habagura.my.id",
+        password: "",
         role: "admin",
+        provider: "google",
         status: "approved"
-    },
-    {
-        id: 2,
-        name: "Budi Santoso",
-        email: "budi.jurnalis@habagura.id",
-        password: "user123",
-        role: "editor",
-        status: "pending"
     }
 ];
 
@@ -31,7 +31,7 @@ const defaultAnnouncements = [
         date: "9 Desember 2026",
         author: "Redaksi Haba Gura",
         summary: "Redaksi membuka pendaftaran kontributor liputan daerah dengan proses verifikasi akun oleh admin.",
-        body: "HABA GURA mengundang penulis, jurnalis warga, dan pengamat daerah untuk mengajukan akun kontributor melalui menu Login Email > Daftar Akun.\n\nSetiap akun yang mendaftar akan melalui peninjauan dan persetujuan admin sebelum memperoleh akses publikasi di Studio Redaksi."
+        body: "HABA GURA mengundang penulis, jurnalis warga, dan pengamat daerah untuk mengajukan akun kontributor melalui menu Daftar Akun.\n\nSetiap akun yang mendaftar akan melalui peninjauan dan persetujuan admin sebelum memperoleh akses publikasi di Studio Redaksi."
     },
     {
         id: 2,
@@ -169,6 +169,7 @@ let articles = loadArticles();
 let announcements = loadAnnouncements();
 let currentView = "Semua";
 let currentAnnouncementType = "Semua";
+let pendingGoogleMode = "login";
 
 // Sesi Login
 function getSession() {
@@ -228,14 +229,14 @@ function updateAuthUI() {
         }
     } else {
         authControls.innerHTML = `
-            <button type="button" class="btn-login-open" onclick="openLoginModal('login')">Login Email</button>
+            <button type="button" class="btn-login-open" onclick="openLoginModal('login')">Login / Daftar</button>
         `;
         adminPanel.classList.add("hidden");
         approvalSection.classList.add("hidden");
 
         const pendingCount = users.filter(u => u.status === "pending").length;
         if (sidebarHint) {
-            sidebarHint.innerHTML = `<a href="javascript:void(0)" onclick="openLoginModal('login')" style="color:var(--accent);font-weight:600;">Masuk dengan email</a> atau <a href="javascript:void(0)" onclick="openLoginModal('register')" style="color:var(--primary);font-weight:600;">daftar akun</a> (${pendingCount} menunggu persetujuan admin).`;
+            sidebarHint.innerHTML = `<a href="javascript:void(0)" onclick="openLoginModal('login')" style="color:var(--accent);font-weight:600;">Masuk dengan email atau Google</a> atau <a href="javascript:void(0)" onclick="openLoginModal('register')" style="color:var(--primary);font-weight:600;">daftar akun</a> (${pendingCount} menunggu persetujuan admin).`;
         }
     }
 }
@@ -251,18 +252,22 @@ function renderPendingUsers() {
         return;
     }
 
-    list.innerHTML = pendingUsers.map(u => `
-        <div class="approval-item">
-            <div class="approval-info">
-                <strong>${escapeHtml(u.name)}</strong>
-                <span>${escapeHtml(u.email)} &bull; Status: Menunggu Persetujuan</span>
+    list.innerHTML = pendingUsers.map(u => {
+        const roleLabel = u.role === "admin" ? "Admin Utama" : "Redaksi / Penulis";
+        const providerLabel = u.provider === "google" ? "Google" : "Email";
+        return `
+            <div class="approval-item">
+                <div class="approval-info">
+                    <strong>${escapeHtml(u.name)}</strong>
+                    <span>${escapeHtml(u.email)} &bull; Peran: ${escapeHtml(roleLabel)} &bull; Via: ${escapeHtml(providerLabel)} &bull; Status: Menunggu Persetujuan</span>
+                </div>
+                <div class="approval-actions">
+                    <button type="button" class="btn-approve" onclick="approveUser(${u.id})">Setujui</button>
+                    <button type="button" class="btn-reject" onclick="rejectUser(${u.id})">Tolak</button>
+                </div>
             </div>
-            <div class="approval-actions">
-                <button type="button" class="btn-approve" onclick="approveUser(${u.id})">Setujui</button>
-                <button type="button" class="btn-reject" onclick="rejectUser(${u.id})">Tolak</button>
-            </div>
-        </div>
-    `).join("");
+        `;
+    }).join("");
 }
 
 function approveUser(userId) {
@@ -270,7 +275,7 @@ function approveUser(userId) {
     users = users.map(u => u.id === userId ? { ...u, status: "approved" } : u);
     saveUsers();
     updateAuthUI();
-    showFeedback("Akun redaksi telah disetujui dan kini dapat login memakai email.", "success");
+    showFeedback("Akun telah disetujui dan kini dapat masuk ke Studio Redaksi.", "success");
 }
 
 function rejectUser(userId) {
@@ -279,6 +284,115 @@ function rejectUser(userId) {
     saveUsers();
     updateAuthUI();
     showFeedback("Pendaftaran akun telah ditolak.", "error");
+}
+
+// Autentikasi / Pendaftaran via Google
+function decodeJwtPayload(token) {
+    try {
+        const base64Url = token.split(".")[1];
+        const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+        const jsonPayload = decodeURIComponent(
+            atob(base64)
+                .split("")
+                .map(c => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+                .join("")
+        );
+        return JSON.parse(jsonPayload);
+    } catch {
+        return null;
+    }
+}
+
+function handleGoogleCredentialResponse(response) {
+    const payload = decodeJwtPayload(response.credential);
+    if (!payload || !payload.email) {
+        showAuthMessage("Gagal membaca data akun Google.", "error");
+        return;
+    }
+    processGoogleAccount(payload.email, payload.name || payload.email.split("@")[0], pendingGoogleMode);
+}
+
+function processGoogleAccount(rawEmail, rawName, mode = "login") {
+    clearAuthMessage();
+    const email = String(rawEmail || "").trim().toLowerCase();
+    const name = String(rawName || "").trim() || email.split("@")[0];
+
+    if (!email || !email.includes("@")) {
+        showAuthMessage("Masukkan alamat email Google yang valid.", "error");
+        return;
+    }
+
+    const roleSelectEl = document.getElementById("reg-role");
+    const requestedRole = roleSelectEl && roleSelectEl.value === "admin" ? "admin" : "editor";
+    const existing = users.find(u => u.email.toLowerCase() === email);
+
+    if (existing) {
+        if (existing.status === "pending") {
+            showAuthMessage("Akun Google Anda sudah terdaftar dan masih menunggu persetujuan admin.", "error");
+            return;
+        }
+        if (existing.status === "rejected") {
+            showAuthMessage("Pendaftaran akun Google ini telah ditolak oleh admin.", "error");
+            return;
+        }
+        localStorage.setItem(SESSION_KEY, JSON.stringify({ email: existing.email, provider: "google" }));
+        closeLoginModal();
+        refreshAllViews();
+        const panel = document.getElementById("admin-panel");
+        if (panel) panel.scrollIntoView({ behavior: "smooth" });
+        return;
+    }
+
+    const isAutoApprovedAdmin = AUTO_APPROVE_ADMIN_EMAILS.map(e => e.toLowerCase()).includes(email);
+    const nextId = users.length > 0 ? Math.max(...users.map(u => Number(u.id) || 0)) + 1 : 1;
+
+    const newUser = {
+        id: nextId,
+        name,
+        email,
+        password: "",
+        role: isAutoApprovedAdmin ? "admin" : requestedRole,
+        provider: "google",
+        status: isAutoApprovedAdmin ? "approved" : "pending"
+    };
+
+    users.push(newUser);
+    saveUsers();
+    updateAuthUI();
+
+    if (newUser.status === "approved") {
+        localStorage.setItem(SESSION_KEY, JSON.stringify({ email: newUser.email, provider: "google" }));
+        closeLoginModal();
+        refreshAllViews();
+        const panel = document.getElementById("admin-panel");
+        if (panel) panel.scrollIntoView({ behavior: "smooth" });
+    } else {
+        const roleText = newUser.role === "admin" ? "Admin Utama" : "Redaksi / Penulis";
+        showAuthMessage(
+            `Pendaftaran ${roleText} via Google (${email}) terkirim! Menunggu persetujuan admin sebelum dapat masuk.`,
+            "success"
+        );
+    }
+}
+
+function authWithGoogle(mode = "login") {
+    pendingGoogleMode = mode;
+    clearAuthMessage();
+
+    if (GOOGLE_CLIENT_ID && window.google && window.google.accounts && window.google.accounts.id) {
+        window.google.accounts.id.initialize({
+            client_id: GOOGLE_CLIENT_ID,
+            callback: handleGoogleCredentialResponse
+        });
+        window.google.accounts.id.prompt();
+        return;
+    }
+
+    const emailInput = prompt("Masukkan alamat email akun Google Anda:");
+    if (!emailInput) return;
+    const defaultName = emailInput.split("@")[0];
+    const nameInput = prompt("Masukkan nama lengkap sesuai akun Google:", defaultName) || defaultName;
+    processGoogleAccount(emailInput, nameInput, mode);
 }
 
 // Modal Login & Daftar
@@ -337,7 +451,7 @@ if (loginForm) {
 
         const account = users.find(u => u.email.toLowerCase() === email);
 
-        if (!account || account.password !== password) {
+        if (!account || !account.password || account.password !== password) {
             showAuthMessage("Email atau kata sandi tidak valid.", "error");
             return;
         }
@@ -352,7 +466,7 @@ if (loginForm) {
             return;
         }
 
-        localStorage.setItem(SESSION_KEY, JSON.stringify({ email: account.email }));
+        localStorage.setItem(SESSION_KEY, JSON.stringify({ email: account.email, provider: "email" }));
         loginForm.reset();
         closeLoginModal();
         refreshAllViews();
@@ -370,6 +484,8 @@ if (registerForm) {
 
         const name = document.getElementById("reg-name").value.trim();
         const email = document.getElementById("reg-email").value.trim().toLowerCase();
+        const roleSelect = document.getElementById("reg-role");
+        const role = roleSelect && roleSelect.value === "admin" ? "admin" : "editor";
         const password = document.getElementById("reg-password").value;
 
         if (!name || !email || password.length < 6) {
@@ -389,7 +505,8 @@ if (registerForm) {
             name,
             email,
             password,
-            role: "editor",
+            role,
+            provider: "email",
             status: "pending"
         });
         saveUsers();
