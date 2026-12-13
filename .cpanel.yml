@@ -1,1 +1,5 @@
-
+---
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/habr9943/public_html/
+    - /bin/cp -R * $DEPLOYPATH
